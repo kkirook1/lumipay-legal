@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FBF7F0">
+  <title>송금 부탁드려요 · 정산해</title>
+
+  <meta property="og:title" content="송금 부탁드려요 · 정산해">
+  <meta property="og:description" content="당신 몫의 정산 금액을 확인하고 한 번에 송금하세요.">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:type" content="website">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,400&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+
+  <style>
+    :root {
+      --paper: #FBF7F0;
+      --paper-deep: #F1EADC;
+      --paper-edge: #E4DCC7;
+      --ink: #1A1A1A;
+      --ink-soft: #574F40;
+      --ink-whisper: #978E7B;
+      --rule: #D9D0BB;
+      --sky: #1FA7E5;
+      --sky-deep: #0F7DB0;
+      --sky-haze: #E6F4FB;
+      --mint: #0F9D69;
+      --coral: #D86A3C;
+      --shadow-low: 0 1px 0 rgba(26, 26, 26, 0.04), 0 6px 16px rgba(26, 26, 26, 0.05);
+      --shadow-lift: 0 2px 0 rgba(26, 26, 26, 0.05), 0 14px 32px rgba(26, 26, 26, 0.08);
+      --font-display: "Gowun Batang", "Apple SD Gothic Neo", serif;
+      --font-editorial: "Fraunces", "Gowun Batang", serif;
+      --font-body: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      font-feature-settings: "tnum" 1, "lnum" 1;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Paper grain — subtle SVG-encoded noise overlay */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.32;
+      mix-blend-mode: multiply;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.6  0 0 0 0 0.55  0 0 0 0 0.45  0 0 0 0.08 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+    }
+
+    /* Sky ribbon at the very top — the only saturated color above the fold */
+    .ribbon {
+      position: relative;
+      z-index: 2;
+      background: linear-gradient(90deg, var(--sky) 0%, var(--sky-deep) 100%);
+      color: var(--paper);
+      font-family: var(--font-editorial);
+      font-style: italic;
+      font-weight: 500;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-align: center;
+      padding: 6px 16px 7px;
+      animation: ribbon-draw 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    .ribbon span { opacity: 0.9; }
+    .ribbon strong { font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
+
+    @keyframes ribbon-draw {
+      0% { clip-path: inset(0 100% 0 0); }
+      100% { clip-path: inset(0 0 0 0); }
+    }
+
+    main {
+      position: relative;
+      z-index: 2;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 28px 18px 120px;
+    }
+
+    /* The receipt itself — perforated top/bottom */
+    .receipt {
+      position: relative;
+      background: linear-gradient(180deg, #FFFDF7 0%, var(--paper) 60%);
+      border-radius: 4px;
+      box-shadow: var(--shadow-lift);
+      padding: 0;
+      animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both;
+    }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: none; }
+    }
+    .receipt::before,
+    .receipt::after {
+      content: "";
+      position: absolute;
+      left: 0; right: 0;
+      height: 14px;
+      background-image: radial-gradient(circle at 7px 7px, var(--paper) 5px, transparent 5.5px);
+      background-size: 14px 14px;
+      background-repeat: repeat-x;
+    }
+    .receipt::before { top: -7px; }
+    .receipt::after  { bottom: -7px; }
+
+    .receipt > section {
+      padding: 22px 24px;
+      border-bottom: 1.5px dashed var(--rule);
+    }
+    .receipt > section:last-child { border-bottom: 0; }
+
+    /* Section 1 — meta */
+    .meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding-top: 30px !important;
+    }
+    .meta__label {
+      font-family: var(--font-editorial);
+      font-style: italic;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--sky-deep);
+    }
+    .meta__title {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 22px;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+      margin: 2px 0 0;
+    }
+    .meta__sub {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--ink-whisper);
+      font-size: 12.5px;
+      margin-top: 8px;
+    }
+    .meta__sub .dot {
+      width: 3px; height: 3px;
+      background: var(--ink-whisper);
+      border-radius: 50%;
+      opacity: 0.6;
+    }
+
+    /* Section 2 — recipient & amount */
+    .hero {
+      text-align: center;
+      padding-top: 26px !important;
+      padding-bottom: 26px !important;
+    }
+    .hero__greeting {
+      font-family: var(--font-display);
+      font-size: 15px;
+      color: var(--ink-soft);
+      margin: 0 0 2px;
+    }
+    .hero__recipient {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 24px;
+      letter-spacing: -0.01em;
+    }
+    .hero__amount-wrap {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 6px;
+      margin: 16px 0 6px;
+    }
+    .hero__amount {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 56px;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      color: var(--ink);
+    }
+    .hero__unit {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .hero__note {
+      font-family: var(--font-editorial);
+      font-style: italic;
+      font-size: 13px;
+      color: var(--ink-soft);
+      margin-top: 8px;
+    }
+
+    /* Section 3 — account info */
+    .account__label {
+      font-family: var(--font-editorial);
+      font-style: italic;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--ink-whisper);
+      margin-bottom: 10px;
+    }
+    .account__bank {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+    .account__number-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--paper-deep);
+      border: 1px solid var(--paper-edge);
+      border-radius: 8px;
+      padding: 12px 12px 12px 14px;
+    }
+    .account__number {
+      flex: 1;
+      font-family: var(--font-mono);
+      font-weight: 500;
+      font-size: 17px;
+      letter-spacing: 0.02em;
+      color: var(--ink);
+      user-select: all;
+    }
+    .copy-btn {
+      flex-shrink: 0;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      color: var(--ink-soft);
+      font-family: var(--font-body);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: transform 0.14s ease, background 0.14s ease, color 0.14s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .copy-btn:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    .copy-btn:active { transform: scale(0.96); }
+    .copy-btn.is-copied {
+      background: var(--mint);
+      color: #fff;
+      border-color: var(--mint);
+    }
+    .copy-btn svg { width: 12px; height: 12px; }
+
+    .account__holder {
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--ink-soft);
+    }
+    .account__holder strong { color: var(--ink); font-weight: 600; }
+
+    /* Section 4 — actions */
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .actions__label {
+      font-family: var(--font-editorial);
+      font-style: italic;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--ink-whisper);
+      margin-bottom: 4px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 50px;
+      border-radius: 10px;
+      font-family: var(--font-body);
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      border: none;
+      text-decoration: none;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn--primary {
+      background: var(--ink);
+      color: var(--paper);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset,
+                  0 4px 14px rgba(26, 26, 26, 0.18);
+    }
+    .btn--primary:hover { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 6px 20px rgba(26, 26, 26, 0.24); }
+    .btn--accent {
+      background: var(--sky);
+      color: white;
+      box-shadow: 0 4px 14px rgba(31, 167, 229, 0.32);
+    }
+    .btn--accent:hover { background: var(--sky-deep); }
+    .btn--outline {
+      background: transparent;
+      color: var(--ink);
+      border: 1.5px solid var(--ink);
+    }
+    .btn--outline:hover { background: var(--ink); color: var(--paper); }
+    .btn__hint {
+      font-family: var(--font-editorial);
+      font-style: italic;
+      font-size: 11px;
+      opacity: 0.7;
+      margin-left: 4px;
+    }
+    .btn svg { width: 16px; height: 16px; }
+
+    /* Section 5 — progress */
+    .progress__head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+    .progress__title {
+      font-family: var(--font-editorial);
+      font-style: italic;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--ink-whisper);
+    }
+    .progress__count {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--ink);
+    }
+    .progress__count em {
+      font-style: normal;
+      color: var(--mint);
+    }
+
+    .bar {
+      position: relative;
+      height: 5px;
+      background: var(--paper-deep);
+      border-radius: 100px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .bar__fill {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 0;
+      background: linear-gradient(90deg, var(--mint), #1FBF82);
+      border-radius: 100px;
+      animation: bar-fill 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.6s both;
+    }
+    @keyframes bar-fill {
+      from { width: 0; }
+      to   { width: var(--progress, 40%); }
+    }
+
+    .roster {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 14px;
+    }
+    .roster li {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      color: var(--ink-soft);
+      font-family: var(--font-mono);
+      font-weight: 500;
+    }
+    .roster li .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .roster li.done .dot { background: var(--mint); }
+    .roster li.pending .dot {
+      background: var(--paper-edge);
+      border: 1px solid var(--ink-whisper);
+    }
+    .roster li.you {
+      color: var(--ink);
+      font-weight: 700;
+    }
+    .roster li.you .dot {
+      background: transparent;
+      border: 1.5px dashed var(--sky-deep);
+    }
+
+    /* Footer outside receipt */
+    .footer {
+      text-align: center;
+      margin-top: 32px;
+      font-size: 12px;
+      color: var(--ink-whisper);
+      animation: fade-in 0.6s ease 0.7s both;
+    }
+    @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+    .footer__brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-editorial);
+      font-style: italic;
+      color: var(--ink-soft);
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    .footer__brand .brand-mark {
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      background: var(--sky);
+      box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--sky);
+    }
+    .footer__store {
+      color: var(--sky-deep);
+      text-decoration: none;
+      font-weight: 600;
+      border-bottom: 1px solid currentColor;
+      padding-bottom: 1px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 32px;
+      transform: translate(-50%, 12px);
+      background: var(--ink);
+      color: var(--paper);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 10px 16px;
+      border-radius: 100px;
+      box-shadow: 0 10px 30px rgba(26, 26, 26, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 10;
+    }
+    .toast.is-visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* Stagger inner sections on load */
+    .receipt > section { opacity: 0; animation: stagger 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+    .receipt > section:nth-child(1) { animation-delay: 0.18s; }
+    .receipt > section:nth-child(2) { animation-delay: 0.26s; }
+    .receipt > section:nth-child(3) { animation-delay: 0.34s; }
+    .receipt > section:nth-child(4) { animation-delay: 0.42s; }
+    .receipt > section:nth-child(5) { animation-delay: 0.50s; }
+    @keyframes stagger {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001s !important;
+        animation-delay: 0s !important;
+        transition-duration: 0.001s !important;
+      }
+    }
+
+    @media (min-width: 700px) {
+      main { padding-top: 56px; padding-bottom: 80px; }
+      .hero__amount { font-size: 64px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ribbon">
+    <span>정산해</span>
+    &nbsp;·&nbsp;
+    <strong>LumiPay</strong>
+    &nbsp;<span>송금 부탁드려요</span>
+  </div>
+
+  <main>
+    <article class="receipt" aria-label="정산 영수증">
+
+      <!-- 1. Meta -->
+      <section class="meta">
+        <div class="meta__label">SETTLEMENT · 정산</div>
+        <h1 class="meta__title" data-bind="title">주말 한식당 정산</h1>
+        <div class="meta__sub">
+          <span data-bind="date">2026년 5월 14일</span>
+          <span class="dot"></span>
+          <span data-bind="participantCountLabel">참여자 5명</span>
+        </div>
+      </section>
+
+      <!-- 2. Hero amount -->
+      <section class="hero">
+        <p class="hero__greeting">
+          <strong data-bind="recipient">민지</strong>님,
+        </p>
+        <div class="hero__amount-wrap">
+          <span class="hero__amount" data-bind="amount" data-amount-value="23400">0</span>
+          <span class="hero__unit">원</span>
+        </div>
+        <p class="hero__note">— 회비 정산 부탁드려요 —</p>
+      </section>
+
+      <!-- 3. Account info -->
+      <section class="account">
+        <div class="account__label">받는 계좌 · ACCOUNT</div>
+        <div class="account__bank" data-bind="bank">카카오뱅크</div>
+        <div class="account__number-row">
+          <span class="account__number" data-bind="accountNumber">3333-01-1234567</span>
+          <button class="copy-btn" data-copy-target="accountNumber" aria-label="계좌번호 복사">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3.5" y="3.5" width="9" height="9" rx="1.5"></rect>
+              <path d="M5.5 1.5h7a1 1 0 0 1 1 1v7"></path>
+            </svg>
+            <span class="copy-btn__text">복사</span>
+          </button>
+        </div>
+        <div class="account__holder">예금주 · <strong data-bind="holder">정준호</strong></div>
+      </section>
+
+      <!-- 4. Actions -->
+      <section class="actions">
+        <div class="actions__label">송금 · TRANSFER</div>
+        <a class="btn btn--primary" id="link-toss" href="#" rel="noopener">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 8h10M9 4l4 4-4 4"></path>
+          </svg>
+          토스로 송금하기
+          <span class="btn__hint">supertoss</span>
+        </a>
+        <button class="btn btn--accent" id="btn-copy-account">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3.5" y="3.5" width="9" height="9" rx="1.5"></rect>
+            <path d="M5.5 1.5h7a1 1 0 0 1 1 1v7"></path>
+          </svg>
+          계좌·금액 복사
+          <span class="btn__hint">은행 앱에 붙여넣기</span>
+        </button>
+        <button class="btn btn--outline" id="btn-copy-message">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 4h10M3 8h10M3 12h7"></path>
+          </svg>
+          메시지 통째로 복사
+        </button>
+      </section>
+
+      <!-- 5. Progress / roster -->
+      <section class="progress">
+        <div class="progress__head">
+          <span class="progress__title">정산 진행 상황</span>
+          <span class="progress__count"><em data-bind="doneCount">2</em>/<span data-bind="totalCount">5</span></span>
+        </div>
+        <div class="bar" aria-hidden="true">
+          <div class="bar__fill" style="--progress: 40%;"></div>
+        </div>
+        <ul class="roster" data-bind-roster>
+          <li class="done"><span class="dot"></span>준호 · 결제자</li>
+          <li class="done"><span class="dot"></span>현우</li>
+          <li class="you"><span class="dot"></span>민지 · 당신</li>
+          <li class="pending"><span class="dot"></span>지수</li>
+          <li class="pending"><span class="dot"></span>태훈</li>
+        </ul>
+      </section>
+
+    </article>
+
+    <footer class="footer">
+      <div class="footer__brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>이 정산은 <strong style="font-style: normal; font-weight: 700; color: var(--ink);">LumiPay</strong>로 만들어졌어요</span>
+      </div>
+      <div>
+        앱이 없어도 송금만 하면 정산이 자동으로 정리돼요.<br>
+        <a class="footer__store" href="https://play.google.com/store/apps/details?id=com.lumino.lumipay" target="_blank" rel="noopener">정산해 받기 →</a>
+      </div>
+    </footer>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">복사했어요</div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // 1) URL 쿼리 → 데이터. 없으면 데모 값 사용.
+      const params = new URLSearchParams(location.search);
+      const data = {
+        title: params.get("title") || "주말 한식당 정산",
+        recipient: params.get("to") || "민지",
+        amount: parseInt(params.get("amount"), 10) || 23400,
+        date: params.get("date") || todayKo(),
+        bank: params.get("bank") || "카카오뱅크",
+        bankCode: (params.get("bankCode") || "KAKAOBANK").toUpperCase(),
+        accountNumber: params.get("account") || "3333-01-1234567",
+        holder: params.get("holder") || "정준호",
+        participants: parseInt(params.get("n"), 10) || 5,
+        done: parseInt(params.get("done"), 10) || 2,
+      };
+
+      function todayKo() {
+        const d = new Date();
+        return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`;
+      }
+
+      function fmt(num) {
+        return num.toLocaleString("ko-KR");
+      }
+
+      // 2) Bind
+      document.querySelectorAll("[data-bind]").forEach(el => {
+        const key = el.dataset.bind;
+        if (key === "participantCountLabel") {
+          el.textContent = `참여자 ${data.participants}명`;
+        } else if (key === "amount") {
+          el.dataset.amountValue = String(data.amount);
+        } else if (key === "doneCount") {
+          el.textContent = String(data.done);
+        } else if (key === "totalCount") {
+          el.textContent = String(data.participants);
+        } else if (key in data) {
+          el.textContent = data[key];
+        }
+      });
+
+      // Progress bar fill
+      const pct = data.participants > 0 ? Math.round((data.done / data.participants) * 100) : 0;
+      document.querySelector(".bar__fill").style.setProperty("--progress", pct + "%");
+
+      // 3) Count-up animation for the amount
+      const amountEl = document.querySelector("[data-bind='amount']");
+      const target = parseInt(amountEl.dataset.amountValue, 10) || 0;
+      const dur = 900;
+      const t0 = performance.now() + 350; // delay until hero is visible
+      function tick(now) {
+        const t = Math.min(1, Math.max(0, (now - t0) / dur));
+        const eased = 1 - Math.pow(1 - t, 3);
+        amountEl.textContent = fmt(Math.round(target * eased));
+        if (t < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+
+      // 4) Deep links
+      // 토스는 공식 supertoss:// 스킴 지원 — 미설치 시 1.2s 후 Play Store로 fallback.
+      // 은행 앱(카뱅 등)은 송금 화면 진입 표준 스킴이 공식 공개돼 있지 않아 임의 스킴 대신
+      // "계좌·금액 복사 → 사용자가 자기 은행 앱에 직접 붙여넣기" 동선으로 정확하게 안내.
+      const accountDigits = data.accountNumber.replace(/\D/g, "");
+      const tossUrl = `supertoss://send?bank=${encodeURIComponent(data.bankCode)}&accountNo=${accountDigits}&amount=${data.amount}`;
+      const tossLink = document.getElementById("link-toss");
+      tossLink.href = tossUrl;
+
+      tossLink.addEventListener("click", () => {
+        const opened = Date.now();
+        setTimeout(() => {
+          if (document.hidden) return; // 앱이 떠서 페이지가 보이지 않음 → 성공
+          if (Date.now() - opened > 2500) return;
+          location.href = "https://play.google.com/store/apps/details?id=viva.republica.toss";
+        }, 1200);
+      });
+
+      // 5) Copy
+      const toast = document.getElementById("toast");
+      let toastTimer;
+      function showToast(text) {
+        toast.textContent = text;
+        toast.classList.add("is-visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("is-visible"), 1700);
+      }
+      async function copy(text) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (_) {
+          // Fallback for old webviews
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "absolute";
+          ta.style.left = "-9999px";
+          document.body.appendChild(ta);
+          ta.select();
+          let ok = false;
+          try { ok = document.execCommand("copy"); } catch (_) { ok = false; }
+          document.body.removeChild(ta);
+          return ok;
+        }
+      }
+
+      document.querySelectorAll(".copy-btn").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const targetKey = btn.dataset.copyTarget;
+          const value = data[targetKey] || "";
+          const ok = await copy(value);
+          if (!ok) return;
+          btn.classList.add("is-copied");
+          const label = btn.querySelector(".copy-btn__text");
+          if (label) {
+            const original = label.textContent;
+            label.textContent = "복사됨";
+            setTimeout(() => {
+              btn.classList.remove("is-copied");
+              label.textContent = original;
+            }, 1400);
+          }
+          showToast("계좌번호를 복사했어요");
+        });
+      });
+
+      // "계좌·금액 복사" 버튼 — 계좌번호와 금액을 한 번에 복사.
+      // 사용자는 자기 은행 앱을 열고 송금 화면에서 그대로 붙여넣을 수 있다.
+      document.getElementById("btn-copy-account").addEventListener("click", async () => {
+        const composite = `${data.accountNumber} ${data.amount}`;
+        const okAccount = await copy(composite);
+        if (okAccount) {
+          showToast(`계좌·금액 복사됨 · ${data.bank}`);
+        }
+      });
+
+      document.getElementById("btn-copy-message").addEventListener("click", async () => {
+        const msg = [
+          `[정산해] ${data.title}`,
+          `${data.recipient}님, ${fmt(data.amount)}원 송금 부탁드립니다.`,
+          `→ ${data.bank} ${data.accountNumber} (${data.holder})`,
+        ].join("\n");
+        const ok = await copy(msg);
+        if (ok) showToast("메시지를 복사했어요");
+      });
+
+    })();
+  </script>
+</body>
+</html>
