@@ -288,6 +288,12 @@
       flex-direction: column;
       gap: 8px;
     }
+
+    /* display 를 지정한 규칙(.actions 등)이 UA 의 [hidden]{display:none} 을 덮어쓴다.
+       계좌 정보가 없을 때 송금 영역을 감추려면 이 규칙이 필요하다. */
+    [hidden] {
+      display: none !important;
+    }
     .actions__label {
       font-family: var(--font-editorial);
       font-style: italic;
@@ -622,20 +628,66 @@
     (function () {
       "use strict";
 
-      // 1) URL 쿼리 → 데이터. 없으면 데모 값 사용.
-      const params = new URLSearchParams(location.search);
+      // 1) 값 읽기 — 계좌번호·예금주 실명이 실리므로 해시(#)를 우선 읽는다.
+      //    쿼리스트링은 정적 호스팅 접근 로그·리퍼러 헤더·메신저 링크 미리보기 크롤러 요청에
+      //    그대로 남지만, 프래그먼트는 브라우저가 서버로 보내지 않는다.
+      //    구버전 앱이 만든 ?쿼리 링크도 계속 열리도록 폴백을 둔다.
+      function readValues() {
+        const hash = location.hash.replace(/^#/, "");
+        if (hash) return new URLSearchParams(hash);
+        return new URLSearchParams(location.search);
+      }
+
+      function showEmptyState() {
+        const article = document.querySelector(".receipt");
+        if (!article) return;
+        article.innerHTML =
+          '<section class="meta">' +
+          '<div class="meta__label">LUMIPAY</div>' +
+          '<h1 class="meta__title">표시할 정산이 없어요</h1>' +
+          '<div class="meta__sub">이 페이지는 정산해 앱이 만든 공유 링크로 열어야 내용이 나옵니다.' +
+          '<br>주소만 복사됐거나 링크가 잘린 것 같다면 보낸 분께 다시 요청해 주세요.</div>' +
+          '</section>';
+      }
+
+      const params = readValues();
+
+      // 값이 하나도 없으면 예시 데이터를 실제 정산처럼 보여주지 않는다.
+      if (Array.from(params.keys()).length === 0) {
+        showEmptyState();
+        return;
+      }
+
       const data = {
-        title: params.get("title") || "주말 한식당 정산",
-        recipient: params.get("to") || "민지",
-        amount: parseInt(params.get("amount"), 10) || 23400,
+        title: params.get("title") || "정산",
+        recipient: params.get("to") || "",
+        amount: parseInt(params.get("amount"), 10) || 0,
         date: params.get("date") || todayKo(),
-        bank: params.get("bank") || "카카오뱅크",
-        bankCode: (params.get("bankCode") || "KAKAOBANK").toUpperCase(),
-        accountNumber: params.get("account") || "3333-01-1234567",
-        holder: params.get("holder") || "정준호",
-        participants: parseInt(params.get("n"), 10) || 5,
-        done: parseInt(params.get("done"), 10) || 2,
+        bank: params.get("bank") || "",
+        bankCode: (params.get("bankCode") || "").toUpperCase(),
+        accountNumber: params.get("account") || "",
+        holder: params.get("holder") || "",
+        participants: parseInt(params.get("n"), 10) || 0,
+        done: parseInt(params.get("done"), 10) || 0,
       };
+
+      // 계좌 정보가 없으면 계좌·송금 영역을 숨긴다.
+      // 앱의 payer_info_hint 가 "비워두면 공유 페이지에 송금 버튼이 표시되지 않습니다" 라고
+      // 안내하는데 페이지에 그 처리가 없었다.
+      if (!data.accountNumber.trim()) {
+        document.querySelectorAll(".account, .actions").forEach(function (el) { el.hidden = true; });
+      }
+
+      // 참여자 수를 안 넘긴 호출부(모임 화면)도 있다 → "참여자 0명"·"0 / 0" 을 띄우지 않는다.
+      if (data.participants <= 0) {
+        document.querySelectorAll(".progress").forEach(function (el) { el.hidden = true; });
+        const label = document.querySelector("[data-bind='participantCountLabel']");
+        if (label) {
+          label.hidden = true;
+          const dot = label.previousElementSibling;
+          if (dot && dot.classList.contains("dot")) dot.hidden = true;
+        }
+      }
 
       function todayKo() {
         const d = new Date();
